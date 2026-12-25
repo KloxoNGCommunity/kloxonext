@@ -19,7 +19,7 @@ Apache, BIND, Pure-FTPd, Postfix, Dovecot. No custom Kloxo RPM repository is nee
 On a fresh server with a fully qualified hostname (`hostnamectl set-hostname server1.example.com`):
 
 ```bash
-git clone https://github.com/BiP4/kloxonext.git /root/kloxonext
+git clone https://github.com/KloxoNGCommunity/kloxonext.git /root/kloxonext
 bash /root/kloxonext/kloxonext-install.sh
 ```
 
@@ -55,7 +55,7 @@ the KloxoNext package - from a GitHub release (built by `.github/workflows/rpm.y
 `v*` tag, `el9` and `el10`) or built locally with `bash rpm/build-rpm.sh`:
 
 ```bash
-dnf install https://github.com/BiP4/kloxonext/releases/download/v9.1.2/kloxonext-9.1.2-1.el9.noarch.rpm
+dnf install https://github.com/KloxoNGCommunity/kloxonext/releases/download/v9.1.2/kloxonext-9.1.2-1.el9.noarch.rpm
 journalctl -fu kloxonext-setup        # the migration runs once dnf has finished
 ```
 
@@ -136,7 +136,7 @@ On AlmaLinux / Rocky Linux 9 or 10 (the package is made for the version it is bu
 
 ```bash
 dnf install git rpm-build tar gzip
-git clone https://github.com/BiP4/kloxonext.git
+git clone https://github.com/KloxoNGCommunity/kloxonext.git
 cd kloxonext
 bash rpm/build-rpm.sh                 # rpm/RPMS/kloxonext-<version>-<release>.el9.noarch.rpm
 ```
