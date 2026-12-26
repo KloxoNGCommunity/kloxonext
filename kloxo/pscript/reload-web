@@ -4,7 +4,7 @@
 #    KloxoNext - the web servers read their configuration again without a restart: open connections
 #    are not cut and no site is down. The panel runs it after every change of a site.
 #
-#      sh /script/reload-web          PHP-FPM (only when its pools changed), lighttpd, nginx, hiawatha, httpd
+#      sh /script/reload-web          PHP-FPM (only when its pools changed), lighttpd, nginx, httpd
 #      sh /script/reload-php-fpm      PHP-FPM, always (php.ini may have changed)
 #
 #    - A configuration with errors is not loaded: the service goes on with the one it has (exit code 1).
@@ -83,8 +83,11 @@ good() {
 			done
 			"${exe}" "${out[@]}" -t
 			;;
+		lighttpd)
+			/bin/bash /usr/local/lxlabs/kloxo/pscript/lighttpd-modules modules
+			lighttpd -tt -f /etc/lighttpd/lighttpd.conf
+			;;
 		*)
-			# lighttpd: its ExecReload tests by itself
 			true
 			;;
 	esac >/dev/null 2>&1
@@ -133,6 +136,13 @@ reload_one() {
 	[[ "${svc}" == php* ]] && fpm_state "${pid}" > "${state}/${svc}"
 	old="$(pgrep -P "${pid}"|tr '\n' ' ')"
 
+	# at a reload it reads the keys of the certificates as apache, which may not, and ends
+	if [ "${svc}" == "lighttpd" ] ; then
+		echo "- ${svc}: restart"
+		systemctl restart "${svc}"
+		return
+	fi
+
 	if ! systemctl reload "${svc}" ; then
 		if [ "$(systemctl show -p CanReload --value "${svc}")" == "yes" ] ; then
 			echo "- ${svc}: NOT reloaded, see 'journalctl -u ${svc}'"
@@ -178,7 +188,7 @@ else
 fi
 
 list=("${list_phpfpm[@]}")
-[ "${what}" == "web" ] && list+=(lighttpd nginx hiawatha httpd)
+[ "${what}" == "web" ] && list+=(lighttpd nginx httpd)
 
 ret=0
 

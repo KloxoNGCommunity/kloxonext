@@ -1449,7 +1449,6 @@ $__description["web_selected"] = array("Web Selected");
 $__description["time_out"] = array("Timeout (in seconds; 0 to reset)");
 
 $__description["microcache_time"] = array("Microcache Time (seconds; -1 to disabled; 0 to reset)");
-$__description["microcache_insert_into"] = array("Microcache Insert into");
 
 $__description["multiple_php_install"] = array("Multiple PHP Install");
 $__description["multiple_php_already_installed"] = array("Multiple PHP Already Installed");
@@ -1522,7 +1521,12 @@ $__description["antivirus"] = array("Antivirus");
 $__description["clamav"] = array("Antivirus");
 $__description["virus_alerts"] = array("Virus Alerts");
 $__description["virusalert"] = array("Virus Alerts");
+$__description["devtools"] = array("Node.js & Composer");
+$__description["nodeapp"] = array("Node.js Applications");
+$__description["nodeapps"] = array("Node.js Applications");
+$__description["phpcomposer"] = array("Composer");
 $__description["apiaccess"] = array("API Access");
+$__description["wildcardssl"] = array("Wildcard Certificates");
 $__description["firewall_state"] = array("Firewall enabled");
 $__description["firewall_csf_testing"] = array("CSF testing mode (rules are flushed every 5 minutes)");
 $__description["firewall_tcp_in"] = array("TCP ports to open (comma separated, ranges as 30000-30100)");

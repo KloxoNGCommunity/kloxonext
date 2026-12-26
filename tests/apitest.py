@@ -199,9 +199,12 @@ def ask(s, name, path, port):
 
 def wait(f, seconds=60):
     end = time.time() + seconds
-    while not f() and time.time() < end:
+    # asked once: during a reload a server that ends may still give the old answer after a new one
+    while not f():
+        if time.time() > end:
+            return False
         time.sleep(1)
-    return f()
+    return True
 
 
 def page(name):
@@ -269,7 +272,7 @@ try:
         wait(lambda: api(full, 'GET', p)[1]['data']['request']['state'] != 'issuing', 120)
         return api(full, 'GET', p)[1]['data']
 
-    ok('none yet', api(full, 'GET', S) == (200, {'data': {'certificate': None, 'request': None}}), api(full, 'GET', S))
+    ok('none yet', api(full, 'GET', S) == (200, {'data': {'certificate': None, 'wildcard': None, 'request': None}}), api(full, 'GET', S))
     ok('nothing to delete', err(api(full, 'DELETE', S)) == (404, 'no_certificate'))
     D = S[:-4]
     ok('no redirect to https without a certificate', err(api(full, 'PATCH', D, {'https_redirect': True})) == (409, 'certificate_needed')
@@ -338,7 +341,7 @@ try:
     r = done(T)
     ok('  replaced with force, the other domain keeps its own', r['request']['state'] == 'issued' and r['certificate']['names'] == ['apit5.test']
        and disk('apitone.test') == first and not os.path.islink('/home/kloxo/ssl/apit5.test.key'), r)
-    ok('deleted', api(full, 'DELETE', S)[0] == 204 and api(full, 'GET', S)[1]['data'] == {'certificate': None, 'request': None}
+    ok('deleted', api(full, 'DELETE', S)[0] == 204 and api(full, 'GET', S)[1]['data'] == {'certificate': None, 'wildcard': None, 'request': None}
        and not glob.glob('/home/kloxo/ssl/apitone.test.*') and not os.path.exists(ACME + '/apitone.test'))
     t = token('test noscope', '--permissions=domains:read')
     ok('permission needed', err(api(t, 'POST', S)) == (403, 'missing_permission') and err(api(t, 'PATCH', S[:-4], {'php': 'default'})) == (403, 'missing_permission')
@@ -391,7 +394,7 @@ print('- old API, token as password')
 ok('list of plans', old('admin', full, action='simplelist', resource='resourceplan')['result'] == {p['id']: p['name'] for p in plans})
 c = {'class': 'client', 'name': 'apitold'}
 o = old('admin', full, action='add', v_type='customer', v_password='Api-Test-2026', v_plan_name=one['id'], v_contactemail='a@apit.test',
-        v_send_welcome_f='off', v_domain_name='apitold.test', v_dnstemplate_name='default.dnst.dnst', **c)
+        v_send_welcome_f='off', v_domain_name='apitold.test', v_dnstemplate_name=api(full, 'GET', '/dns-templates')[1]['data'][0], **c)
 ok('add', o == {'message': '__success_add_successful_on_client_apitold', 'return': 'success'}, o)
 for sub, v in (('disable', {}), ('enable', {}), ('change_plan', {'v_resourceplan_name': two['id']}), ('password', {'v_password': 'Api-Test-2029(+)'})):
     o = old('admin', full, action='update', subaction=sub, **dict(c, **v))
@@ -417,6 +420,10 @@ ok('refused through every address of the old API', all(use in http('POST', URL +
    'login-password': PASS, 'output-type': 'json', 'action': 'simplelist', 'resource': 'client'}).encode())[1]
    for p in ('/webcommand.php', '/bin/webcommand.php', '/lbin/webcommand.php', '/api/index.php') for c in ('client', 'auxiliary')))
 ok('password mode cannot be set', 'password' not in cli('legacy', 'password') and json.load(open(settings))['legacy'] == 'token')
+for u in ('/webcommand.php', '/api/'):
+    http('GET', URL + u, None, {'User-Agent': 'opened-only'})
+    l = json.loads(open('/usr/local/lxlabs/kloxo/log/api.log').read().splitlines()[-1])
+    ok('%s only opened: the log says so, and by what' % u, l['agent'] == 'opened-only' and l['error'].startswith('empty request'), l)
 ok('unknown class', old('admin', full, action='add', **{'class': 'domain', 'name': 'x.test', 'parent-class': 'Exception', 'parent-name': 'x'})['message'] == '__error_unknown_class')
 cli('legacy', 'off')
 ok('refused when off', old('admin', full, action='simplelist', resource='client')['message'] == '__error_old_api_is_disabled')

@@ -34,6 +34,8 @@ Options (passed through to `kloxo/install/setup.sh`):
 | `--no-firewall`           | do not open the ports / switch on the firewall                 |
 | `--with-postgresql`       | also install PostgreSQL (otherwise from the panel, see *Databases*) |
 | `--with-clamav`           | also install the antivirus, needs 2 GB of RAM (otherwise from the panel, see *Antivirus*) |
+| `--with-nodejs[=24]`      | also install Node.js, 22 or newer (otherwise from the panel, see *Node.js and Composer*) |
+| `--with-composer`         | also install Composer (otherwise from the panel)               |
 
 The panel listens on `https://<server>:7777` and `http://<server>:7778`.
 
@@ -65,7 +67,7 @@ starts the migration too), from a GitHub release (built by `.github/workflows/rp
 `v*` tag, `el9` and `el10`) or built locally with `bash rpm/build-rpm.sh`:
 
 ```bash
-dnf install https://github.com/KloxoNGCommunity/kloxonext/releases/download/v9.2.2/kloxonext-9.2.2-1.el9.noarch.rpm
+dnf install https://github.com/KloxoNGCommunity/kloxonext/releases/download/v9.3.0/kloxonext-9.3.0-1.el9.noarch.rpm
 journalctl -fu kloxonext-setup        # the migration runs once dnf has finished
 ```
 
@@ -112,6 +114,44 @@ so every Kloxo driver, template and script keeps its historical paths.
 | `sh /script/phpm-remover php81m --purge`  | remove a branch                                 |
 | `sh /script/php-branch-installer 85`      | choose (pin) the default *php* branch           |
 | `sh /script/phpm-updater`                 | update all PHP packages and refresh the layouts |
+
+## Node.js and Composer
+
+Neither is installed by default: *Server > Node.js & Composer* (admin) installs, updates and removes
+them, or `sh /script/kn-dev node-install 24` and `sh /script/kn-dev composer-install`. Any Node.js
+version from 22 on, several at the same time; the downloads come from nodejs.org and getcomposer.org
+and their checksums are verified. New releases are installed weekly unless switched off on that page.
+
+**Clients** (the administrator too, for its own account) find in their menu:
+
+* *Node.js Applications* - programs that keep running: a folder of the account, its start file or
+  `npm start`, the Node.js version, a domain with an optional path (`example.com/api`), environment
+  variables, start / stop / restart and the log. The web server passes the requests on, WebSocket
+  included. The application must listen on the port of the variable `PORT`.
+* *Composer* - `composer` and `npm` commands in a folder of the account, without a shell, with the
+  PHP version of the site.
+
+**With shell access** `node`, `npm`, `npx`, `composer` and `nodeapp` work in SSH, jailed or not:
+
+```bash
+cd ~/apps/shop && npm ci
+nodeapp create shop --domain=example.com --path=/ --start="npm start" --node=24 --env NODE_ENV=production
+nodeapp list            # also: start, stop, restart, logs -f, set, delete
+composer install        # KN_PHP=84 composer ... for another PHP version
+```
+
+`.nvmrc` (or `KN_NODE=22`) chooses the Node.js version of a folder. `touch tmp/restart.txt` restarts
+an application. `npm install -g` installs into the home folder of the account.
+
+* **Isolation.** Applications, and commands started from the panel, run as the user of the account,
+  see only its home folder and read-only system programs, and have memory and CPU limits. Their ports
+  answer only to the web server; another account can neither open nor take them.
+* **Limits.** The number of applications is a limit of the plan and of the account (5 unless changed);
+  memory and CPU are set by the administrator, who can also switch it all off for the clients.
+* A suspended account has its applications stopped; a deleted one leaves nothing behind.
+* MariaDB from an application: host `127.0.0.1`, not the socket.
+* The files of an application are in the backup of the account when they are below its home; its
+  settings (domain, variables) are not.
 
 ## Third-party applications
 
@@ -194,6 +234,21 @@ Every change made in the panel regenerates `/etc/postfix/kloxo/*` and `/etc/dove
 from the Kloxo database (see `httpdocs/lib/php/mailmapslib.php`). `sh /script/setup-mail`
 re-applies the whole configuration; it adapts to Dovecot 2.3 (EL) and 2.4 (Ubuntu 26.04).
 
+### Wildcard certificates
+
+*Security > Wildcard Certificates* (administrator) asks Let's Encrypt for `example.com` and `*.example.com`.
+Only the domains in that list have a wildcard; nothing is asked for by itself.
+
+* All sites with a name that it covers use it: the domain, its subdomains, also those added later. So do
+  `mail.example.com` in Postfix and Dovecot, and the panel. A wildcard covers one level:
+  `blog.example.com`, not `www.blog.example.com`; a subdomain can have a wildcard of its own.
+* A site keeps its own certificate when it was uploaded, or when it has names that the wildcard lacks.
+* It is renewed by itself, 30 days before its end (`/etc/cron.d/kloxo_wildcard`). A renewal that fails keeps
+  the certificate in use, shows the reason and is tried again every day.
+* The proof for Let's Encrypt is a DNS record, which the panel adds and removes. The DNS of the domain has to be
+  on this server, or at Cloudflare connected in the panel; the web site has to be on the main server.
+* Command line: `sh /script/kn-wildcard list | request <domain> | remove <domain>`.
+
 ### mail.<domain> with the certificate of the domain
 
 Clients may use `mail.<domain>` (or `<domain>`) as the IMAP/POP3/SMTP server: Postfix
@@ -242,12 +297,15 @@ does the same from the shell.
 | Apache        | ✓ (default)       | ✓            |
 | nginx → Apache proxy | ✓          | ✓            |
 | lighttpd      | ✓                 | ✓            |
-| Hiawatha, lighttpd/Hiawatha proxy | ✓ | –         |
+| lighttpd → Apache proxy | ✓       | –            |
 
 On Ubuntu, Apache runs on the same `/etc/httpd` tree as on EL (`sh /script/apache-debian-layout`
 builds it and points the `apache2` service at it), so the driver and templates are shared;
 lighttpd only loads the modules its build has (`/script/lighttpd-modules`). The driver is
 switched in *Server > Switch Program*; cleanup installs and configures the new one.
+
+Behind nginx or lighttpd, Apache gets every request over http: a `.htaccess` that leads to https has to use
+`RewriteCond %{HTTP:X-Forwarded-Proto} !https` (`%{HTTPS}` is always off there). PHP sees `HTTPS` as usual.
 
 Statistics (AWStats) are served on `stats.<domain>`, protected by the domain's stats password
 on every web server. On AlmaLinux/Rocky 10, where EPEL has no package, the official release is
@@ -451,8 +509,6 @@ client (`pg_dump` custom format).
 | 6     | KloxoNG upgrade (RPM), spam filter, DKIM per domain, MySQL users, cron for clients, IPv6 | done |
 | 7     | Dedicated IPs, DNSSEC, PostgreSQL                                      | done          |
 
-Not done yet: Hiawatha on Ubuntu.
-
 ## Changes
 
 See [CHANGELOG.md](CHANGELOG.md).
@@ -464,8 +520,12 @@ See [CHANGELOG.md](CHANGELOG.md).
 `tests/spamtest.sh <account@domain>` – spam filter end to end in such a container (both engines, Junk, IMAP learning).
 `tests/clamavtest.sh files|mail|links|actions` – antivirus in such a container (harmless EICAR test file).
 `tests/apitest.py <admin password>` – REST API, old API, tokens, PHP versions and certificates in such a container
-(`tests/acmeserver.py` takes the place of Let's Encrypt).
+(`tests/acmeserver.py` takes the place of Let's Encrypt). `tests/wildcardtest.py` – wildcard certificates;
+`tests/webguardtest.py` – blocked IPs and protected directories.
 `tests/webfeaturestest.py` – *Domain > Web Features* as a client, with normal and hostile values, in such a container.
+`tests/webproxytest.py` – nginx or lighttpd in front of Apache: .htaccess, https, back-end / front-end, webmail and cp hosts.
+`tests/nodetest.py` – Node.js applications, npm and Composer as the administrator, a client and in a shell, in such
+a container.
 `tests/apimodules.php whmcs|fossbilling ...` – the billing modules against such a container (WHMCS itself is simulated).
 
 Example (smoke test in a fresh container):

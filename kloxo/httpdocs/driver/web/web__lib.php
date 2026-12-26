@@ -118,7 +118,6 @@ class web__ extends lxDriverClass
 		$input['timeout'] = $this->getWebTimeout();
 
 		$input['microcache_time'] = $this->getMicrocacheTime();
-		$input['microcache_insert_into'] = $this->getMicrocacheInsertInto();
 
 		$input['general_header'] = $this->getGeneralHeader();
 		$input['https_header'] = $this->getHttpsHeader();
@@ -165,6 +164,9 @@ class web__ extends lxDriverClass
 		$input['driver'] = getWebDriverList();
 
 		self::setCreateConfFile($input);
+
+		// KloxoNext - composer in the folder of the site uses the PHP version of the site
+		KnDev::siteChanged($input['user'], $input['rootpath'], $input['phpselected']);
 
 		$this->setLogfile();
 
@@ -423,31 +425,14 @@ class web__ extends lxDriverClass
 		foreach ($list as &$l) {
 			$tplsource = getLinkCustomfile("/opt/configs/{$l}/tpl", "{$conftpl}.conf.tpl");
 
-			if (($l === 'hiawatha') && ($conftype === 'domains')) {
-				$types = array('domains' => false, 'proxies' => true);
+			$tpltarget = "/opt/configs/{$l}/conf/{$conftype}";
 
-				foreach ($types as $k => $v) {
-					$tpltarget = "/opt/configs/{$l}/conf/{$k}";
-					$input['reverseproxy'] = $v;
+			$tpl = file_get_contents($tplsource);
 
-					$tpl = file_get_contents($tplsource);
+			$tplparse = getParseInlinePhp($tpl, $input);
 
-					$tplparse = getParseInlinePhp($tpl, $input);
-
-					if ($tplparse) {
-						file_put_contents("{$tpltarget}/{$conffile}", $tplparse);
-					}
-				}
-			} else {
-				$tpltarget = "/opt/configs/{$l}/conf/{$conftype}";
-
-				$tpl = file_get_contents($tplsource);
-
-				$tplparse = getParseInlinePhp($tpl, $input);
-
-				if ($tplparse) {
-					file_put_contents("{$tpltarget}/{$conffile}", $tplparse);
-				}
+			if ($tplparse) {
+				file_put_contents("{$tpltarget}/{$conffile}", $tplparse);
 			}
 
 			if ($conftype === 'domains') {
@@ -457,21 +442,6 @@ class web__ extends lxDriverClass
 
 				if ($l === 'nginx') {
 				//	self::setNginxCgibinPhp();
-				}
-			}
-
-			if ($conftype === 'defaults') {
-				if ($l === 'hiawatha') {
-					$tplsource = getLinkCustomfile("/opt/configs/{$l}/tpl", "cgi-wrapper.conf.tpl");
-					$tpltarget = "/etc/hiawatha/cgi-wrapper.conf";
-
-					$tpl = file_get_contents($tplsource);
-
-					$tplparse = getParseInlinePhp($tpl, $input);
-
-					if ($tplparse) {
-						file_put_contents("{$tpltarget}", $tplparse);
-					}
 				}
 			}
 		}
@@ -499,18 +469,8 @@ class web__ extends lxDriverClass
 
 	function getBlockIP()
 	{
-		$tblockip = $this->main->text_blockip;
-
-		$t = trimSpaces($tblockip);
-		$t = trim($t);
-
-		if ($t) {
-			$t = explode(" ", $t);
-		} else {
-			$t = null;
-		}
-
-		return $t;
+		// KloxoNext - only networks, written again: the text is the client's
+		return KnWebGuard::nets($this->main->text_blockip) ?: null;
 	}
 
 	function getPhpCgiType()
@@ -905,13 +865,6 @@ class web__ extends lxDriverClass
 		return ($ret === null) ? $default : $ret;
 	}
 
-	function getMicrocacheInsertInto()
-	{
-		$ret = web::cleanInsertInto(isset($this->main->microcache_insert_into) ? $this->main->microcache_insert_into : '');
-
-		return ($ret === null) ? web::getMicrocacheInsertIntoDefault() : $ret;
-	}
-
 	function getGeneralHeader()
 	{
 		$ret = web::cleanHeaders(isset($this->main->general_header) ? $this->main->general_header : '');
@@ -1185,6 +1138,7 @@ class web__ extends lxDriverClass
 		if (!$domainname) {	return null;	}
 
 		KnSsl::forget($domainname);
+		KnWild::forget($domainname);
 
 		$list = getAllWebDriverList();
 

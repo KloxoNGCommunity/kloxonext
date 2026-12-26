@@ -283,6 +283,8 @@ CREATE TABLE "client" (
   "used_q_mysqldb_num" varchar(255) DEFAULT NULL,
   "priv_q_pgsqldb_num" varchar(255) DEFAULT NULL,
   "used_q_pgsqldb_num" varchar(255) DEFAULT NULL,
+  "priv_q_nodeapp_num" varchar(255) DEFAULT NULL,
+  "used_q_nodeapp_num" varchar(255) DEFAULT NULL,
   "priv_q_mssqldb_num" varchar(255) DEFAULT NULL,
   "used_q_mssqldb_num" varchar(255) DEFAULT NULL,
   "priv_q_addondomain_num" varchar(255) DEFAULT NULL,
@@ -1908,7 +1910,6 @@ INSERT INTO "service" ("nname","parent_clname","parent_cmlist","servicename","de
 INSERT INTO "service" ("nname","parent_clname","parent_cmlist","servicename","description","grepstring","syncserver","oldsyncserver","olddeleteflag") VALUES ('httpd___localhost','pserver-localhost','','httpd','Apache Web Server','httpd','localhost','','');
 INSERT INTO "service" ("nname","parent_clname","parent_cmlist","servicename","description","grepstring","syncserver","oldsyncserver","olddeleteflag") VALUES ('lighttpd___localhost','pserver-localhost','','lighttpd','Lighttpd Web Server','lighttpd','localhost','','');
 INSERT INTO "service" ("nname","parent_clname","parent_cmlist","servicename","description","grepstring","syncserver","oldsyncserver","olddeleteflag") VALUES ('nginx___localhost','pserver-localhost','','nginx','Nginx Web Server','nginx','localhost','','');
-INSERT INTO "service" ("nname","parent_clname","parent_cmlist","servicename","description","grepstring","syncserver","oldsyncserver","olddeleteflag") VALUES ('hiawatha___localhost','pserver-localhost','','hiawatha','Hiawatha Web Server (use by Kloxo-MR)','hiawatha','localhost','','');
 INSERT INTO "service" ("nname","parent_clname","parent_cmlist","servicename","description","grepstring","syncserver","oldsyncserver","olddeleteflag") VALUES ('varnish___localhost','pserver-localhost','','varnish','Varnish Web Cache','varnish','localhost','','');
 INSERT INTO "service" ("nname","parent_clname","parent_cmlist","servicename","description","grepstring","syncserver","oldsyncserver","olddeleteflag") VALUES ('squid___localhost','pserver-localhost','','squid','Squid Web Cache','squid','localhost','','');
 INSERT INTO "service" ("nname","parent_clname","parent_cmlist","servicename","description","grepstring","syncserver","oldsyncserver","olddeleteflag") VALUES ('trafficserver___localhost','pserver-localhost','','trafficserver','Apache Traffic Server Web Cache','trafficserver','localhost','','');

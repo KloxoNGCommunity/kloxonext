@@ -74,7 +74,10 @@ class ClientBase extends ClientCore
 	static $__desc_license_o = array("", "", "");
 	static $__desc_sshclient_o = array("", "", "");
 	static $__desc_virusalert_o = array("", "", "");
+	static $__desc_nodeapp_o = array("", "", "");
+	static $__desc_phpcomposer_o = array("", "", "");
 	static $__desc_apiaccess_o = array("", "", "");
+	static $__desc_wildcardssl_o = array("", "", "");
 	static $__desc_cfaccount_o = array("", "", "");
 	static $__desc_interface_template_l = array("", "", "");
 	static $__desc_interface_template_o = array("", "", "");
@@ -484,6 +487,8 @@ class ClientBase extends ClientCore
 	function isRealQuotaVariable($var)
 	{
 		$list["clientdisk_usage"] = 'a';
+		// KloxoNext - counted when an application is created or removed (KnDev::count)
+		$list["nodeapp_num"] = 'a';
 
 		return isset($list[$var]);
 	}

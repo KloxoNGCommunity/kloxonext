@@ -3,6 +3,10 @@
 // KloxoNext - the client's dedicated IPv4 / IPv6 (kn_domain_dedicated), if any
 $knded = isset($knded) ? $knded : null;
 
+// KloxoNext - the Node.js applications of the domain; one on "/" takes the place of the site
+$knapps = KnDev::webApps($domainname, $user, $disabled);
+$knsite = !isset($knapps['/']);
+
 //exec("rpm -qa|grep nginx|grep pagespeed", $out, $ret);
 
 $nginx_pagespeed_ready = false;
@@ -81,11 +85,7 @@ $switches = array('', '_ssl');
 foreach ($certnamelist as $ip => $certname) {
 	$sslpath = "/home/kloxo/ssl";
 
-	if (KnSsl::usable($domainname)) {
-		$certnamelist[$ip] = "{$sslpath}/{$domainname}";
-	} else {
-		$certnamelist[$ip] = "{$sslpath}/{$certname}";
-	}
+	$certnamelist[$ip] = KnSsl::fileFor($domainname, $certname);
 }
 
 $serveralias = "{$domainname} www.{$domainname}";
@@ -128,23 +128,6 @@ if ($indexorder) {
 	$indexorder = implode(' ', (array)$indexorder);
 }
 
-if ($blockips) {
-	$biptemp = array();
-	foreach ($blockips as &$bip) {
-		if (strpos($bip, ".*.*.*") !== false) {
-			$bip = str_replace(".*.*.*", ".0.0/8", $bip);
-		}
-		if (strpos($bip, ".*.*") !== false) {
-			$bip = str_replace(".*.*", ".0.0/16", $bip);
-		}
-		if (strpos($bip, ".*") !== false) {
-			$bip = str_replace(".*", ".0/24", $bip);
-		}
-		$biptemp[] = $bip;
-	}
-	$blockips = $biptemp;
-}
-
 $userinfo = posix_getpwnam($user);
 
 if ($userinfo) {
@@ -167,6 +150,8 @@ if (count($out) > 0) {
 }
 
 
+$knhmaps = array();
+
 if ($general_header) {
 	$gh = explode("\n", trim($general_header, "\n"));
 
@@ -176,11 +161,11 @@ if ($general_header) {
 		if (stripos($v, 'x-powered-by') !== false) {
 			// no action
 		} else {
-			$x[] = "\tadd_header {$v};";
+			$x[] = web::nginxHeader($v, $knhmaps);
 		}
 	}
 
-	$x[] = "\tadd_header X-Supported-By \"Kloxo 0.01\";";
+	$x[] = web::nginxHeader('X-Supported-By "Kloxo 0.01"', $knhmaps);
 
 	$general_header_text = implode("\n", (array)$x);
 }
@@ -191,7 +176,7 @@ if ($https_header) {
 	$x = array();
 
 	foreach ($hh as $k => $v) {
-		$x[] = "\tadd_header {$v};";
+		$x[] = web::nginxHeader($v, $knhmaps);
 	}
 
 	$https_header_text = implode("\n", (array)$x);
@@ -209,6 +194,11 @@ if (intval($static_files_expire) > -1) {
 if ($disabled) {
 	$cpdocroot = $statsdocroot = $webmaildocroot = $webdocroot = $disabledocroot;
 }
+
+// KloxoNext - also with Apache behind: nginx sends images and Node.js applications itself
+print(KnWebGuard::nginxMaps($domainname, $dirprotect));
+
+print($knhmaps ? "\n## headers of '{$domainname}'\n" . implode('', $knhmaps) : '');
 
 foreach ($certnamelist as $ip => $certname) {
 	$count = 0;
@@ -601,7 +591,11 @@ server {
 <?php
 		}
 
-		if ((!$reverseproxy) && (file_exists("{$globalspath}/{$domainname}.conf"))) {
+		print(KnDev::nginx($knapps, $timeout));
+
+		if (!$knsite) {
+			// no PHP, no files of the site
+		} elseif ((!$reverseproxy) && (file_exists("{$globalspath}/{$domainname}.conf"))) {
 			if ($enablephp) {
 ?>
 
@@ -640,39 +634,9 @@ server {
 			}
 		}
 
-		if (!$reverseproxy) {
-			if ($dirprotect) {
-				foreach ($dirprotect as $k) {
-					$protectpath = $k['path'];
-					$protectauthname = $k['authname'];
-					$protectfile = str_replace('/', '_', $protectpath) . '_';
-?>
-
-	set $var_std_protectpath '<?=$protectpath;?>';
-	set $var_std_protectauthname '<?=$protectauthname;?>';
-	set $var_std_protectfile '<?=$protectfile;?>';
-
-	include '<?=getLinkCustomfile($globalspath, "dirprotect_standard.conf");?>';
-<?php
-				}
-			}
-		}
-
-		if ($blockips) {
-?>
-
-	location ^~ /(.*) {
-<?php
-			foreach ($blockips as &$bip) {
-?>
-		deny   <?=$bip;?>;
-<?php
-			}
-?>
-		allow  all;
-			}
-<?php
-	}
+		// KloxoNext - on the whole server, by address: a location for a folder leaves its PHP files to the
+		// location for .php
+		print(KnWebGuard::nginxServer($domainname, $dirprotect, $blockips));
 ?>
 
 	set $var_kloxoportssl '<?=$kloxoportssl;?>';
@@ -695,7 +659,7 @@ server {
 		}
 ?>
 
-<?=$static_files_expire_text;?>
+<?=$knsite ? $static_files_expire_text : '';?>
 
 }
 
@@ -708,7 +672,7 @@ server {
 
 				if ($redirpath) {
 					if ($disabled) {
-						$redirfullpath = $disablepath;
+						$redirfullpath = $disabledocroot;
 					} else {
 						$redirfullpath = str_replace('//', '/', $webdocroot . '/' . $redirpath);
 					}
@@ -796,7 +760,7 @@ server {
 <?php
 				} else {
 					if ($disabled) {
-						$redirfullpath = $disablepath;
+						$redirfullpath = $disabledocroot;
 					} else {
 						$redirfullpath = $webdocroot;
 					}

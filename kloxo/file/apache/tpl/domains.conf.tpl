@@ -64,11 +64,7 @@ if ($reverseproxy) {
 }
 
 foreach ($certnamelist as $ip => $certname) {
-	if (KnSsl::usable($domainname)) {
-		$certnamelist[$ip] = "{$sslpath}/{$domainname}";
-	} else {
-		$certnamelist[$ip] = "{$sslpath}/{$certname}";
-	}
+	$certnamelist[$ip] = KnSsl::fileFor($domainname, $certname);
 }
 
 $statsapp = $stats['app'];
@@ -125,24 +121,6 @@ if ($dirindex) {
 	$dirindex = '-Indexes';
 }
 
-if ($blockips) {
-	$biptemp = array();
-	foreach ($blockips as &$bip) {
-		if (strpos($bip, ".*.*.*") !== false) {
-			$bip = str_replace(".*.*.*", ".0.0/8", $bip);
-		}
-		if (strpos($bip, ".*.*") !== false) {
-			$bip = str_replace(".*.*", ".0.0/16", $bip);
-		}
-		if (strpos($bip, ".*") !== false) {
-			$bip = str_replace(".*", ".0/24", $bip);
-		}
-		$biptemp[] = $bip;
-	}
-	$blockips = $biptemp;
-
-	$blockips = implode(' ', (array)$blockips);
-}
 
 $acmechallenge_conf = getLinkCustomfile($globalspath, "acme-challenge.conf");
 
@@ -952,19 +930,6 @@ foreach ($certnamelist as $ip => $certname) {
 
 	<?=$static_files_expire_text;?>
 
-<?php
-		/*
-			if (intval($microcache_time) > 0) {
-?>
-
-	<IfModule mod_headers.c>
-		Header always set X-Hiawatha-Cache "<?=$microcache_time;?>"
-	</IfModule>
-<?php
-			}
-		*/
-?>
-
 	Include "<?=$acmechallenge_conf;?>"
 <?php
 			if ($count !== 0) {
@@ -1179,7 +1144,6 @@ foreach ($certnamelist as $ip => $certname) {
 ?>
 	</Directory>
 <?php
-		//	if (($enablecgi) && ($driver[0] !== 'hiawatha')) {
 			if ($enablecgi) {
 ?>
 
@@ -1224,6 +1188,11 @@ foreach ($certnamelist as $ip => $certname) {
 <?php
 			}
 
+			// KloxoNext - the Node.js applications of the domain (behind nginx they never get here)
+			if (!$reverseproxy) {
+				print(KnDev::apache(KnDev::webApps($domainname, $user, $disabled), $timeout));
+			}
+
 			if (!$enablephp) {
 ?>
 	<FilesMatch \.php$>
@@ -1232,33 +1201,7 @@ foreach ($certnamelist as $ip => $certname) {
 <?php
 			}
 
-			if ($dirprotect) {
-				foreach ($dirprotect as $k) {
-					$protectpath = $k['path'];
-					$protectauthname = $k['authname'];
-					$protectfile = str_replace('/', '_', $protectpath) . '_';
-?>
-
-	<Location "/<?=$protectpath;?>/">
-		AuthType Basic
-		AuthName "<?=$protectauthname;?>"
-		AuthUserFile "/home/httpd/<?=$domainname;?>/__dirprotect/<?=$protectfile;?>"
-		Require valid-user
-	</Location>
-<?php
-				}
-			}
-
-			if ($blockips) {
-?>
-
-	<Location "/">
-		Order deny,allow
-		Deny from <?=$blockips;?>
-
-	</Location>
-<?php
-			}
+			print(KnWebGuard::apache($domainname, $dirprotect, $blockips));
 ?>
 
 </VirtualHost>

@@ -40,11 +40,7 @@ foreach ($certnamelist as $ip => $certname) {
 
 	$sslpath = "/home/kloxo/ssl";
 
-	if (KnSsl::usable($domainname)) {
-		$cert_file = "{$sslpath}/{$domainname}";
-	} else {
-		$cert_file = "{$sslpath}/{$certname}";
-	}
+	$cert_file = KnSsl::fileFor($domainname, $certname);
 
 }
 
@@ -104,25 +100,6 @@ if ($indexorder) {
 $indexorder = '"' . $indexorder . '"';
 $indexorder = str_replace(' ', '", "', $indexorder);
 
-if ($blockips) {
-	$biptemp = array();
-	foreach ($blockips as &$bip) {
-		if (strpos($bip, ".*.*.*") !== false) {
-			$bip = str_replace(".*.*.*", ".0.0/8", $bip);
-		}
-		if (strpos($bip, ".*.*") !== false) {
-			$bip = str_replace(".*.*", ".0.0/16", $bip);
-		}
-		if (strpos($bip, ".*") !== false) {
-			$bip = str_replace(".*", ".0/24", $bip);
-		}
-		$biptemp[] = $bip;
-	}
-	$blockips = $biptemp;
-
-	$blockips = implode('|', (array)$blockips);
-}
-
 $userinfo = posix_getpwnam($user);
 
 if ($userinfo) {
@@ -177,6 +154,9 @@ if ($general_header) {
 
 	$general_header_text .= "\tsetenv.add-response-header += ( \"X-Supported-By\" => \"Kloxo\" )\n";
 }
+
+// KloxoNext - what goes to Apache has these headers from there; twice, a browser refuses some of them
+$site_header_text = (($reverseproxy) && ($webselected !== 'front-end')) ? '' : $general_header_text;
 
 if ($https_header) {
 	$hh = explode("\n", trim($https_header, "\n"));
@@ -293,7 +273,8 @@ $HTTP["host"] =~ "^webmail\.<?=str_replace(".", "\.", $domainname);?>|^mail\.<?=
 ## webmail for '<?=$domainname;?>'
 $HTTP["host"] =~ "^webmail\.<?=str_replace(".", "\.", $domainname);?>|^mail\.<?=str_replace(".", "\.", $domainname);?>" {
 
-	server.follow-symlink = "disable"
+	# the folder of Roundcube is a link made by the panel
+	server.follow-symlink = "enable"
 
 	include "<?=$acmechallenge_conf;?>"
 
@@ -325,7 +306,7 @@ if ($domainredirect) {
 
 		if ($redirpath) {
 			if ($disabled) {
-			 	$$redirfullpath = $disablepath;
+				$redirfullpath = $disabledocroot;
 		 	} else {
 				$redirfullpath = str_replace('//', '/', $webdocroot . '/' . $redirpath);
 			}
@@ -346,7 +327,7 @@ $HTTP["host"] =~ "^<?=str_replace(".", "\.", $redirdomainname);?>" {
 		}
 ?>
 
-<?=$general_header_text;?>
+<?=$site_header_text;?>
 
 	$HTTP["scheme"] == "https" {
 <?=$https_header_text;?>
@@ -363,7 +344,14 @@ $HTTP["host"] =~ "^<?=str_replace(".", "\.", $redirdomainname);?>" {
 	index-file.names = ( <?=$indexorder;?> )
 <?php
 
-			if ($enablephp) {
+			if (($reverseproxy) && ($webselected === 'front-end')) {
+				if ($enablephp) {
+?>
+
+	include "<?=$globalspath;?>/php-fpm_standard.conf"
+<?php
+				}
+			} elseif (($reverseproxy) || ($enablephp)) {
 ?>
 
 	include "<?=$globalspath;?>/switch_standard.conf"
@@ -376,7 +364,7 @@ $HTTP["host"] =~ "^<?=str_replace(".", "\.", $redirdomainname);?>" {
 <?php
 		} else {
 			if ($disabled) {
-				$$redirfullpath = $disablepath;
+				$redirfullpath = $disabledocroot;
 			} else {
 				$redirfullpath = $webdocroot;
 			}
@@ -420,13 +408,13 @@ $HTTP["host"] =~ "^webmail\.<?=str_replace(".", "\.", $parkdomainname);?>|^mail\
 <?php
 
 		} elseif ($webmailmap) {
-			if ($webmailapp) {
 ?>
 
 ## webmail for parked '<?=$parkdomainname;?>'
 $HTTP["host"] =~ "^webmail\.<?=str_replace(".", "\.", $parkdomainname);?>|^mail\.<?=str_replace(".", "\.", $parkdomainname);?>" {
 
-	server.follow-symlink = "disable"
+	# the folder of Roundcube is a link made by the panel
+	server.follow-symlink = "enable"
 
 	include "<?=$acmechallenge_conf;?>"
 
@@ -442,13 +430,12 @@ $HTTP["host"] =~ "^webmail\.<?=str_replace(".", "\.", $parkdomainname);?>|^mail\
 
 	index-file.names = ( <?=$indexorder;?> )
 
-	include "<?=$globalspath;?>/switch_standard.conf"
+	include "<?=$globalspath;?>/php-fpm_standard.conf"
 
 }
 
 <?php
-   			 }
-   		 } else {
+		} else {
 ?>
 
 ## No mail map for parked '<?=$parkdomainname;?>'
@@ -477,13 +464,13 @@ $HTTP["host"] =~ "^webmail\.<?=str_replace(".", "\.", $redirdomainname);?>|^mail
 
 <?php
 		} elseif ($webmailmap) {
-			if ($webmailapp) {
 ?>
 
 ## webmail for redirect '<?=$redirdomainname;?>'
 $HTTP["host"] =~ "^webmail\.<?=str_replace(".", "\.", $redirdomainname);?>|^mail\.<?=str_replace(".", "\.", $redirdomainname);?>" {
 
-	server.follow-symlink = "disable"
+	# the folder of Roundcube is a link made by the panel
+	server.follow-symlink = "enable"
 
 	include "<?=$acmechallenge_conf;?>"
 
@@ -499,12 +486,11 @@ $HTTP["host"] =~ "^webmail\.<?=str_replace(".", "\.", $redirdomainname);?>|^mail
 
 	index-file.names = ( <?=$indexorder;?> )
 
-	include "<?=$globalspath;?>/switch_standard.conf"
+	include "<?=$globalspath;?>/php-fpm_standard.conf"
 
 }
 
 <?php
-			}
 		} else {
 ?>
 
@@ -556,7 +542,7 @@ $HTTP["host"] =~ "<?=$serveralias;?><?=$ipssl;?>" {
 		}
 ?>
 
-<?=$general_header_text;?>
+<?=$site_header_text;?>
 
 	$HTTP["scheme"] == "https" {
 <?=$https_header_text;?>
@@ -641,36 +627,8 @@ if ($redirectionremote) {
 		}
 	}
 
-	if (!$reverseproxy) {
-		if ($dirprotect) {
-			foreach ($dirprotect as $k) {
-				$protectpath = $k['path'];
-				$protectauthname = $k['authname'];
-				$protectfile = str_replace('/', '_', $protectpath) . '_';
-?>
-
-	$HTTP["url"] =~ "^/<?=$protectpath;?>[/$]" {
-		auth.backend = "htpasswd"
-		auth.backend.htpasswd.userfile = "/home/httpd/" + var.domain + "/__dirprotect/<?=$protectfile;?>"
-		auth.require = ( "/<?=$protectpath;?>" => (
-		"method" => "basic",
-		"realm" => "<?=$protectauthname;?>",
-		"require" => "valid-user"
-		))
-	}
-<?php
-			}
-		}
-	}
-
-	if ($blockips) {
-?>
-
-	$HTTP["remoteip"] =~ "{<?=$blockips;?>}" {
-		url.access-deny = ( "" )
-	}
-<?php
-	}
+	// KloxoNext - also with Apache behind (it has the same): 'front-end' sends the files from here
+	print(KnWebGuard::lighttpd($domainname, $dirprotect, $blockips));
 ?>
 
 	var.kloxoportssl = "<?=$kloxoportssl;?>"
@@ -721,6 +679,11 @@ if ($redirectionremote) {
 	}
 
 <?=$static_files_expire_text;?>
+<?php
+	// the applications do not go through Apache
+	$apphead = ($site_header_text === $general_header_text) ? '' : "{$general_header_text}\n\t\$HTTP[\"scheme\"] == \"https\" {\n{$https_header_text}\t}\n";
+	print(KnDev::lighttpd(KnDev::webApps($domainname, $user, $disabled), $apphead));
+?>
 
 
 }

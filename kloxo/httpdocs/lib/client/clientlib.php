@@ -593,9 +593,22 @@ class Client extends ClientBase
 				$alist[] = "a=show&o=virusalert";
 			}
 
+			// KloxoNext - Node.js and Composer, once installed from Admin > Server > Node.js & Composer
+			if (KnDev::enabled($this, 'node')) {
+				$alist[] = "a=show&o=nodeapp";
+			}
+
+			if (KnDev::enabled($this, 'composer')) {
+				$alist[] = "a=show&o=phpcomposer";
+			}
+
 			// KloxoNext - API tokens, for billing and other programs
 			if ($this->isNotCustomer()) {
 				$alist[] = "a=show&o=apiaccess";
+			}
+
+			if ($this->isAdmin()) {
+				$alist[] = "a=show&o=wildcardssl";
 			}
 
 			$alist[] = "a=show&l[class]=ffile&l[nname]=/";

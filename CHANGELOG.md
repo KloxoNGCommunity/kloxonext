@@ -2,6 +2,62 @@
 
 All KloxoNext changes over [Kloxo Next Generation](https://github.com/KloxoNGCommunity/kloxo).
 
+## 2026-12-26 - version 9.3.0
+
+### Node.js and Composer
+- *Server > Node.js & Composer* installs Node.js (22 or newer, several versions) and Composer, for the
+  administrator and the clients. Clients have *Node.js Applications* (programs behind a domain or a path
+  of it, with variables, log, start and stop) and *Composer* (`composer` and `npm` commands without a
+  shell). `node`, `npm`, `npx`, `composer` and `nodeapp` in SSH, in the jailed shell too.
+- Applications run as the user of the account, see only its home folder and have memory and CPU limits.
+  Their number is a limit of the plans and accounts (`nodeapp_num`, 5 for the existing ones).
+- Installer options `--with-nodejs[=24]` and `--with-composer`; command line `sh /script/kn-dev`.
+
+### Wildcard certificates
+- *Security > Wildcard Certificates*: the administrator asks Let's Encrypt for a domain and all its
+  subdomains. Their sites, their mail and the panel use it by themselves, new subdomains too; it is renewed
+  by itself. Works with the DNS of the panel and with Cloudflare. Command line: `sh /script/kn-wildcard`.
+- When Let's Encrypt refuses a certificate, the message has the reason that it gave.
+- Fixed: on servers installed with the RPM no Let's Encrypt certificate could be made: acme.sh was installed
+  in the wrong folder (`/.acme.sh`). The update puts it in the right one.
+
+### API
+- `GET .../ssl` has the field `wildcard`: the wildcard certificate that the site uses, or `null`.
+- The list of the last requests shows which program asked (User-Agent), and tells an address that was only
+  opened, without an account or a command, from a refused login.
+- Removed `apilib.php`, an unused client of the old API that logged in with a password. Nothing else in
+  the panel calls the API.
+
+### Web server
+- Fixed: where nginx serves the files itself (no Apache, or *front-end* chosen), `.htaccess` and `.htpasswd`
+  could be read by the visitors.
+- Fixed: Lighttpd ended at every reload since 9.2.1, because it may not read the keys of the certificates
+  again, and was started again by systemd. It is now restarted, after a test of its configuration.
+- Fixed: after a change from Apache to nginx (or another server in front of it) the new server did not start,
+  because Apache still had port 80. The old web server gives its ports back first.
+- Fixed: Lighttpd did not serve the files of Let's Encrypt validations (it does not follow the link
+  `/var/run`).
+- Fixed: Lighttpd in front of Apache (`lighttpdproxy`) never used Apache: it sent the files and ran PHP itself, so
+  `.htaccess` was ignored. The sites now go to Apache; *Domain > Web Features > front-end* still keeps a
+  site on Lighttpd. A `.htaccess` that leads to https has to look at `%{HTTP:X-Forwarded-Proto}`, not at
+  `%{HTTPS}`, as behind nginx.
+- Fixed on Lighttpd: Roundcube was refused (403), the webmail of parked and redirected domains did not open without
+  a chosen program, visitors could read `.htaccess` and `.htpasswd`, and a domain that leads to a
+  folder of a suspended site showed the files of the server.
+- Fixed on nginx: the headers of *Web Features* (X-Frame-Options, Strict-Transport-Security ...) were missing on PHP
+  pages and on what comes from Apache; each is now sent once, and one that the site sends itself wins.
+- Fixed on nginx: for one second a PHP page made for http, or for another name of the site, was given to visitors
+  with https; a redirect of Apache led from https to http; a domain that leads to a folder of a suspended
+  site showed the configuration files of nginx.
+- Hiawatha was removed. A server that used it continues with nginx (Hiawatha in front of Apache: nginx in
+  front of Apache) after the update; its service and package are removed, own files in `conf/customs` and
+  `custom.*` stay in `/opt/configs/hiawatha`. The field *Microcache Insert into*, only for Hiawatha, is gone.
+- Fixed: *Blocked IPs* and *Protected Directories* did nothing on nginx, and little on Lighttpd. They now
+  cover files, PHP, CGI and Node.js applications, also images that nginx sends itself with Apache behind it.
+- Security: the addresses, folder names and texts of these two pages are checked; a client could write into
+  the configuration of the web server with them.
+- *Blocked IPs* accepts `203.0.113.0/24` and IPv6; ranges like `10.*.*.*` were written as wrong addresses.
+
 ## 2026-12-26 - version 9.2.2
 
 ### Logs

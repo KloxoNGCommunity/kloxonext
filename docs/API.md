@@ -151,6 +151,10 @@ When no program uses the old API, turn it off in *Security > API Access > Settin
 Differences from the older versions: only tokens are accepted, auxiliary logins do not work,
 `getproperty` no longer returns passwords, and ten wrong tokens block the address for ten minutes.
 
+The list in *Security > API Access > Activity* shows refused requests too, with the address and the
+program they came from. The panel itself never calls the API: a line `webcommand.php`, *empty request*,
+is somebody (a browser, a monitor, a scanner) that only opened the address, and nothing was done.
+
 ```bash
 curl https://panel.example.com:7777/webcommand.php \
   -d login-class=client -d login-name=admin -d login-password=kn_... -d output-type=json \
@@ -173,7 +177,7 @@ Authorization: Bearer kn_...
 curl -H "Authorization: Bearer $TOKEN" https://panel.example.com:7777/api/v1/ping
 ```
 ```json
-{"data":{"panel":"KloxoNext","version":"9.2.2","api":1,"account":"admin","token":"WHMCS",
+{"data":{"panel":"KloxoNext","version":"9.3.0","api":1,"account":"admin","token":"WHMCS",
  "permissions":["accounts:read","accounts:write"],"expires":null}}
 ```
 
@@ -307,12 +311,15 @@ longer `issuing`:
 {"data":{
  "certificate":{"type":"letsencrypt","issuer":"Let's Encrypt","names":["example.com","www.example.com"],
   "valid_from":"2026-12-25T18:00:00Z","valid_until":"2027-03-25T18:00:00Z","valid":true},
+ "wildcard":null,
  "request":{"state":"issued","names":["example.com","www.example.com"],
   "started":"2026-12-25T18:59:40Z","error":null}}}
 ```
 
 - `certificate` is the one installed now, or `null`. Its `type` is `letsencrypt`, `uploaded`, `linked`
   or `self-signed`.
+- `wildcard` is the wildcard certificate that the site uses in its place, as `*.example.com`, or `null`. Only
+  the administrator asks for one, in the panel (*Security > Wildcard Certificates*).
 - `request` is the last request made through the API, or `null`: `issuing`, `issued` or `failed`, with
   the reason in `error`. A request that fails leaves the old certificate in place.
 - When the domain already has a Let's Encrypt certificate with those names, valid for more than 30
