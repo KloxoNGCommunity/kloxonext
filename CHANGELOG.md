@@ -2,6 +2,85 @@
 
 All KloxoNext changes over [Kloxo Next Generation](https://github.com/KloxoNGCommunity/kloxo).
 
+## 2026-12-26 - version 9.2.2
+
+### Logs
+- Fixed: the daily rotation of the logs ended with an error. The log folder of Lighttpd was writable by
+  everybody, so its logs were left out; on Ubuntu the log of PHP-FPM was listed twice, and so were the
+  system logs on servers with rsyslog.
+
+## 2026-12-26 - version 9.2.1
+
+### API
+- Redirect of a domain from `http` to `https` (`https_redirect`), for domains with a valid certificate.
+
+### Web server
+- Changes of a site, a certificate, an account or its PHP settings no longer restart nginx, Apache and
+  PHP-FPM: they read the new configuration (`sh /script/reload-web`, `sh /script/reload-php-fpm`), so
+  downloads and requests in progress are not cut and no site is down meanwhile. A configuration with
+  errors is not loaded, the services go on with the old one. The daily rotation of the logs does the
+  same. Only another web server, web cache, PHP type or PHP branch still needs a restart.
+- Fixed: with nginx in front of Apache, on a server without sites and on slaves, Apache stayed down
+  after an update (it wanted port 80, which nginx has), until the first change of a site.
+
+## 2026-12-26 - version 9.2.0
+
+### API
+- API tokens (*Security > API Access*, `sh /script/kn-api`) for the administrator and resellers:
+  permissions, allowed addresses, expiry date, revocation and a list of the last requests. Only a
+  hash of the token is stored; ten failed logins block the address for ten minutes.
+- New REST API (JSON) at `/api/v1/`: accounts, plans, domains, usage, one-time login links.
+  Documentation: [docs/API.md](docs/API.md), [docs/openapi.yaml](docs/openapi.yaml).
+- PHP version of a domain, or of an account with the domains added to it later, and Let's Encrypt
+  certificates (issue, state, delete) through the API.
+- Modules for WHMCS 8 and FOSSBilling 0.8, in `integrations/`.
+- Old API (`webcommand.php`): **accepts only tokens, on new and existing servers.** After the update
+  a billing platform that logs in with the password of an account gets
+  `__error_use_an_api_token_as_password` until a token is put in its password field. *Settings*
+  can also turn the old API off.
+- Old API, security: every request, with the passwords in it, was written to `log/web_command`
+  (and to the web server log for GET requests); the passwords are now removed from that file and
+  no longer logged. **Change the password of an account that was used with the old API.** Passwords
+  can no longer be read with `getproperty`.
+- Changing the plan of a client failed (`quota_exceeded`, `parent_does_not_have_permission_for`)
+  when the plan had a limit that the administrator account did not have, e.g. inodes.
+- Passwords may also contain `(`, `)` and `+`.
+
+### SSL certificates
+- **Security: a client could run commands as root** through the names and the e-mail address of a
+  Let's Encrypt certificate, the fields of a self-signed one or the text of an uploaded one. All of
+  them are now checked and never go through a shell. Update servers with clients you do not know.
+- A certificate may only have names of domains of the same account: a client could get one for the
+  site of another client of the server.
+- The private keys in `/home/kloxo/ssl` are readable only by root.
+- Only the administrator can make a certificate the one of the panel.
+- Certificates with elliptic curve keys (`ec-256`, `ec-384`) were issued but not installed.
+- A failed request shows the reason given by Let's Encrypt.
+- Deleting a certificate could leave all sites down for a few seconds: its files were removed before
+  the configuration of the site stopped using them.
+
+### Web server
+- **Security: a client could run commands as root, and read files of the server or stop nginx and
+  Apache,** through the fields of *Domain > Web Features* (headers, timeout, microcache, static files
+  expire). They are now checked when saved; a wrong value already in the database is replaced by the
+  default, and of the headers only the wrong lines are left out. Update servers with clients you do
+  not know, then **run `sh /script/fixweb` once**: the update does not write the configuration of the
+  existing sites again.
+- Headers (CSP, HSTS and others) are lines like `Name "value"`, the value without `"`, `\`, `$` or `%`
+  and with at most 4000 characters. An empty line no longer breaks the configuration.
+- The line for the microcache of Hiawatha is written in `index.php` as the user of the site, not as
+  root: through a link it could change files of others.
+- *Web Features*: a timeout of 0 (reset) gave an error page.
+- AlmaLinux 9: adding or changing a domain could leave all sites down for a few seconds (nginx
+  restarted on a half-written `listen_ssl.conf`). A running nginx is no longer stopped when its new
+  configuration has errors.
+- Ubuntu: a change of a site could take more than a minute to reach the web server.
+
+### Accounts
+- The first site of a new account answered 503 for PHP pages until the next change in the account.
+- Deleting an account with a PHP process still running left its system user, and the name could not
+  be used again.
+
 ## 2026-12-25 - version 9.1.2
 
 ### Security

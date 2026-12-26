@@ -43,6 +43,8 @@ class Client extends ClientBase
 	static $__desc_traffic_usage_q = array("", "", "Traffic");
 
 	static $__desc_default_domain = array("", "", "default_domain");
+	// KloxoNext - PHP version of the domains that will be added (set through the API)
+	static $__desc_php_selected = array("", "", "php_selected");
 	static $__acdesc_update_default_domain = array("", "", "default_domain");
 	static $__acdesc_update_installatron = array("", "", "installatron");
 	static $__acdesc_update_all_resource = array("", "", "all");
@@ -589,6 +591,11 @@ class Client extends ClientBase
 			// KloxoNext - antivirus, once installed from Admin > Security > Antivirus
 			if (KnClam::anyEnabled()) {
 				$alist[] = "a=show&o=virusalert";
+			}
+
+			// KloxoNext - API tokens, for billing and other programs
+			if ($this->isNotCustomer()) {
+				$alist[] = "a=show&o=apiaccess";
 			}
 
 			$alist[] = "a=show&l[class]=ffile&l[nname]=/";

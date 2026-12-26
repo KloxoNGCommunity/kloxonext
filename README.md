@@ -65,7 +65,7 @@ starts the migration too), from a GitHub release (built by `.github/workflows/rp
 `v*` tag, `el9` and `el10`) or built locally with `bash rpm/build-rpm.sh`:
 
 ```bash
-dnf install https://github.com/KloxoNGCommunity/kloxonext/releases/download/v9.1.2/kloxonext-9.1.2-1.el9.noarch.rpm
+dnf install https://github.com/KloxoNGCommunity/kloxonext/releases/download/v9.2.2/kloxonext-9.2.2-1.el9.noarch.rpm
 journalctl -fu kloxonext-setup        # the migration runs once dnf has finished
 ```
 
@@ -290,6 +290,19 @@ crontab: the schedule (values in range), the command (one line, its program exis
 or found in the system PATH) and the e-mail of the results; a crontab refused by cron is shown
 as an error. *All Cron Tasks* lists the tasks of every client.
 
+## API
+
+Billing platforms and other programs manage the accounts through the API of the panel, with tokens
+made in *Security > API Access* (or `sh /script/kn-api create`). A token has its own permissions,
+allowed addresses and expiry date, and is revoked with a click. The API creates, changes, suspends and
+deletes accounts and domains, sets the PHP version of an account or a domain and turns on Let's
+Encrypt certificates. **[Documentation](docs/API.md)**
+
+- **WHMCS** and **FOSSBilling**: modules in [`integrations`](integrations).
+- **Older Kloxo / LxAdmin modules**: they work with a token in their password field; the password of an account
+  is no longer accepted.
+- **Anything else**: REST API with JSON at `/api/v1/`, described in [`docs/openapi.yaml`](docs/openapi.yaml).
+
 ## Security
 
 * **Firewall** – *Admin > Security > Firewall*: CSF when installed, otherwise firewalld/ufw.
@@ -450,6 +463,10 @@ See [CHANGELOG.md](CHANGELOG.md).
 `tests/e2e-install.sh <container>` – full install in a systemd container, then domains with per-domain PHP and mail (`tests/mailtest.sh`).
 `tests/spamtest.sh <account@domain>` – spam filter end to end in such a container (both engines, Junk, IMAP learning).
 `tests/clamavtest.sh files|mail|links|actions` – antivirus in such a container (harmless EICAR test file).
+`tests/apitest.py <admin password>` – REST API, old API, tokens, PHP versions and certificates in such a container
+(`tests/acmeserver.py` takes the place of Let's Encrypt).
+`tests/webfeaturestest.py` – *Domain > Web Features* as a client, with normal and hostile values, in such a container.
+`tests/apimodules.php whmcs|fossbilling ...` – the billing modules against such a container (WHMCS itself is simulated).
 
 Example (smoke test in a fresh container):
 

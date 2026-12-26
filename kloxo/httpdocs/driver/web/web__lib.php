@@ -854,13 +854,9 @@ class web__ extends lxDriverClass
 
 	function getWebSelected()
 	{
-		if (!isset($this->main->web_selected) || (!$this->main->web_selected)) {
-			$ret = 'back-end';
-		} else {
-			$ret = $this->main->web_selected;
-		}
+		$ret = isset($this->main->web_selected) ? $this->main->web_selected : null;
 
-		return $ret;
+		return ($ret === 'front-end') ? $ret : 'back-end';
 	}
 
 	function getPhpSelected()
@@ -876,73 +872,58 @@ class web__ extends lxDriverClass
 			$ret = 'php';
 		}
 
-		return $ret;
-	}
-
-	function getWebTimeout()
-	{
-		if ((!isset($this->main->time_out)) || (!$this->main->time_out) || (strtolower($this->main->time_out) === '300')) {
-			$ret = '300';
-		} else {
-			$ret = $this->main->time_out;
+		// KloxoNext - it is written in the configuration of the web server and comes from a form
+		if (!preg_match('/^php([0-9]+m)?$/D', $ret)) {
+			$ret = 'php';
 		}
 
 		return $ret;
+	}
+
+	// KloxoNext - the next ones are written in the configuration of the web servers and come from
+	// a form: a value of the database that is not valid is replaced by the default
+
+	function getWebTimeout()
+	{
+		return $this->getFeatureNumber('time_out', web::getTimeoutDefault());
 	}
 
 	function getMicrocacheTime()
 	{
-		if ((!isset($this->main->microcache_time)) || (!$this->main->microcache_time) || (strtolower($this->main->microcache_time) === '5')) {
-			$ret = $this->main->getMicrocacheTimeDefault();
-		} else {
-			$ret = $this->main->microcache_time;
-		}
-
-		return $ret;
-	}
-
-	function getMicrocacheInsertInto()
-	{
-		if ((!isset($this->main->microcache_insert_into)) || (!$this->main->microcache_insert_into) || (strtolower($this->main->microcache_insert_into) === '/index.php')) {
-			$ret = $this->main->getMicrocacheInsertIntoDefault();
-		} else {
-			$ret = $this->main->microcache_insert_into;
-		}
-
-		return $ret;
-	}
-
-	function getGeneralHeader()
-	{
-		if ((!isset($this->main->general_header)) || (!$this->main->general_header)) {
-			$ret = $this->main->getGeneralHeaderDefault();
-		} else {
-			$ret = $this->main->general_header;
-		}
-
-		return $ret;
-	}
-
-	function getHttpsHeader()
-	{
-		if ((!isset($this->main->https_header)) || (!$this->main->https_header)) {
-			$ret = $this->main->getHttpsHeaderDefault();
-		} else {
-			$ret = $this->main->https_header;
-		}
-
-		return $ret;
+		return $this->getFeatureNumber('microcache_time', web::getMicrocacheTimeDefault());
 	}
 
 	function getStaticFilesExpire()
 	{
-		if ((!isset($this->main->static_files_expire)) || (!$this->main->static_files_expire)) {
-			$ret = $this->main->getStaticFilesExpireDefault();
-		} else {
-			$ret = $this->main->static_files_expire;
-		}
+		return $this->getFeatureNumber('static_files_expire', web::getStaticFilesExpireDefault());
+	}
 
-		return $ret;
+	private function getFeatureNumber($field, $default)
+	{
+		$ret = web::cleanFeatureNumber($field, isset($this->main->$field) ? $this->main->$field : '');
+
+		return ($ret === null) ? $default : $ret;
+	}
+
+	function getMicrocacheInsertInto()
+	{
+		$ret = web::cleanInsertInto(isset($this->main->microcache_insert_into) ? $this->main->microcache_insert_into : '');
+
+		return ($ret === null) ? web::getMicrocacheInsertIntoDefault() : $ret;
+	}
+
+	function getGeneralHeader()
+	{
+		$ret = web::cleanHeaders(isset($this->main->general_header) ? $this->main->general_header : '');
+
+		return ($ret === '') ? web::getGeneralHeaderDefault() : $ret;
+	}
+
+	function getHttpsHeader()
+	{
+		$ret = web::cleanHeaders(isset($this->main->https_header) ? $this->main->https_header : '');
+
+		return ($ret === '') ? web::getHttpsHeaderDefault() : $ret;
 	}
 
 	function getDisablePagespeed()
@@ -1203,6 +1184,8 @@ class web__ extends lxDriverClass
 		// So please be careful here. Must find a better way to delete stuff.
 		if (!$domainname) {	return null;	}
 
+		KnSsl::forget($domainname);
+
 		$list = getAllWebDriverList();
 
 		foreach ($list as &$l) {
@@ -1247,7 +1230,7 @@ class web__ extends lxDriverClass
 		// also update static config
 		$this->dbactionUpdate("static_config_update");
 
-		createRestartFile("restart-web");
+		createRestartFile("reload-web");
 	}
 
 	function fixDomainSSLPath()
